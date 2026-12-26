@@ -32,3 +32,45 @@ desktop.ini
 # Local-only personal files
 *.local.md
 .local/
+
+# ===== T3 Code export (t3-code/) =====
+# Only these are exported: t3-code/userdata/{settings.json,client-settings.json,keybindings.json,keybindings-migrations} and t3-code/userdata/themes/
+# Secrets, auth tokens, caches, logs, local state DB, local-path project lists and the Electron profile are never exported.
+
+# Secrets & auth tokens
+t3-code/userdata/secrets/
+t3-code/userdata/clerk/
+t3-code/**/*token*.json
+t3-code/**/*secret*
+t3-code/**/*.bin
+
+# Caches & logs
+t3-code/userdata/logs/
+t3-code/**/*.log
+t3-code/**/caches/
+
+# Local state / runtime / machine-specific files
+t3-code/userdata/*.sqlite*
+t3-code/userdata/providers/
+t3-code/userdata/acp/
+t3-code/userdata/attachments/
+t3-code/userdata/server-browser/
+t3-code/userdata/desktop-settings.json
+t3-code/userdata/shell-environment-cache.json
+t3-code/userdata/server-runtime.json
+t3-code/userdata/model-manifest.json
+t3-code/userdata/telemetry-health.json
+t3-code/userdata/anonymous-id
+t3-code/userdata/environment-id
+t3-code/userdata/desktop-host-scope
+t3-code/userdata/compacted-at-v2
+t3-code/userdata/cli-command-first-launch
+t3-code/userdata/cli-command-path-entry
+
+# Never part of the export
+t3-code/t3code-v2/
+t3-code/bin/
+t3-code/tools/
+t3-code/scratch/
+t3-code/worktrees/
+t3-code/usage-host-id

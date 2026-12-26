@@ -1,13 +1,17 @@
-# Links global AI agent instruction paths to this repo's AGENTS.md.
+# Links global AI agent instruction paths to this repo's AGENTS.md and deploy-defaults.md.
 
 $ErrorActionPreference = 'Stop'
 
-$Source = Join-Path $PSScriptRoot 'AGENTS.md'
-if (-not (Test-Path -LiteralPath $Source -PathType Leaf)) {
-    Write-Host "[ERROR] Source file not found: $Source"
-    exit 1
+$SourceAgents = Join-Path $PSScriptRoot 'AGENTS.md'
+$SourceDeploy = Join-Path $PSScriptRoot 'deploy-defaults.md'
+foreach ($src in @($SourceAgents, $SourceDeploy)) {
+    if (-not (Test-Path -LiteralPath $src -PathType Leaf)) {
+        Write-Host "[ERROR] Source file not found: $src"
+        exit 1
+    }
 }
 
+# Primary global instruction file targets (AGENTS.md)
 $ruleTargets = @(
     "$env:USERPROFILE\.claude\CLAUDE.md"
     "$env:USERPROFILE\.codex\AGENTS.md"
@@ -26,6 +30,17 @@ $ruleTargets = @(
     "$env:USERPROFILE\.qoder\AGENTS.md"
     "$env:USERPROFILE\.vibe\AGENTS.md"
     "$env:APPDATA\devin\AGENTS.md"
+    # Antigravity global rules directory
+    "$env:USERPROFILE\.gemini\config\rules\AGENTS.md"
+)
+
+# Secondary instruction file targets (deploy-defaults.md) for CLIs that load multiple global files
+$deployTargets = @(
+    "$env:USERPROFILE\.config\opencode\deploy-defaults.md"      # referenced by opencode.json instructions
+    "$env:USERPROFILE\.config\kilo\deploy-defaults.md"          # referenced by kilo.jsonc instructions
+    "$env:USERPROFILE\.codebuddy\rules\deploy-defaults.md"      # CodeBuddy user rules dir
+    "$env:USERPROFILE\.kiro\steering\deploy-defaults.md"        # Kiro steering dir
+    "$env:USERPROFILE\.gemini\config\rules\deploy-defaults.md"  # Antigravity global rules dir
 )
 
 function Resolve-LnExe {
@@ -108,39 +123,51 @@ function Remove-LinkItem {
     }
 }
 
-$exitCode = 0
-foreach ($target in $ruleTargets) {
-    try {
-        $parent = Split-Path -Path $target -Parent
-        if (-not (Test-Path -LiteralPath $parent)) {
-            New-Item -ItemType Directory -Path $parent -Force | Out-Null
-        }
+$script:LinkFailed = $false
 
-        $existing = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
-        if ($existing) {
-            if ($existing.LinkType) {
-                Remove-LinkItem -Path $target
-            } elseif ($existing.PSIsContainer) {
-                throw "Target is a directory; refusing to replace: $target"
-            } else {
-                $backup = "$target.bak"
-                [System.IO.File]::Copy($target, $backup, $true)
-                [System.IO.File]::Delete($target)
-                Write-Host "[BACKUP] $target -> $backup"
+function Link-FileSet {
+    param(
+        [Parameter(Mandatory = $true)][string]$SourcePath,
+        [Parameter(Mandatory = $true)][string[]]$Targets
+    )
+
+    foreach ($target in $Targets) {
+        try {
+            $parent = Split-Path -Path $target -Parent
+            if (-not (Test-Path -LiteralPath $parent)) {
+                New-Item -ItemType Directory -Path $parent -Force | Out-Null
             }
-        }
 
-        New-NativeSymlink -LinkPath $target -TargetPath $Source
+            $existing = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
+            if ($existing) {
+                if ($existing.LinkType) {
+                    Remove-LinkItem -Path $target
+                } elseif ($existing.PSIsContainer) {
+                    throw "Target is a directory; refusing to replace: $target"
+                } else {
+                    $backup = "$target.bak"
+                    [System.IO.File]::Copy($target, $backup, $true)
+                    [System.IO.File]::Delete($target)
+                    Write-Host "[BACKUP] $target -> $backup"
+                }
+            }
 
-        $linked = Get-Item -LiteralPath $target -Force
-        if ($linked.LinkType -ne 'SymbolicLink') {
-            throw "Verification failed: LinkType is '$($linked.LinkType)'"
+            New-NativeSymlink -LinkPath $target -TargetPath $SourcePath
+
+            $linked = Get-Item -LiteralPath $target -Force
+            if ($linked.LinkType -ne 'SymbolicLink') {
+                throw "Verification failed: LinkType is '$($linked.LinkType)'"
+            }
+            Write-Host "[LINKED] $target -> $SourcePath"
+        } catch {
+            Write-Host "[ERROR] $target : $($_.Exception.Message)"
+            $script:LinkFailed = $true
         }
-        Write-Host "[LINKED] $target -> $Source"
-    } catch {
-        Write-Host "[ERROR] $target : $($_.Exception.Message)"
-        $exitCode = 1
     }
 }
 
-exit $exitCode
+Link-FileSet -SourcePath $SourceAgents -Targets $ruleTargets
+Link-FileSet -SourcePath $SourceDeploy -Targets $deployTargets
+
+if ($script:LinkFailed) { exit 1 }
+exit 0

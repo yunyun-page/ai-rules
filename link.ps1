@@ -19,6 +19,13 @@ $ruleTargets = @(
     "$env:USERPROFILE\.pi\agent\AGENTS.md"
     "$env:USERPROFILE\.qwen\QWEN.md"
     "$env:USERPROFILE\.config\kilo\AGENTS.md"
+    # T3-enabled CLIs: Cline (also reads Kimi/Antigravity), Kiro, Kimi Code, Qoder, Mistral Vibe, Devin
+    "$env:USERPROFILE\.agents\AGENTS.md"
+    "$env:USERPROFILE\.kiro\steering\AGENTS.md"
+    "$env:USERPROFILE\.kimi-code\AGENTS.md"
+    "$env:USERPROFILE\.qoder\AGENTS.md"
+    "$env:USERPROFILE\.vibe\AGENTS.md"
+    "$env:APPDATA\devin\AGENTS.md"
 )
 
 function Resolve-LnExe {

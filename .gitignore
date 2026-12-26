@@ -1,0 +1,34 @@
+# Secrets & credentials
+.env
+.env.*
+*.env
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+.npmrc
+.netrc
+.credentials*
+*credentials*.json
+*secrets*.json
+*token*.json
+
+# Local backups & logs
+*.bak
+*.bak.*
+*.log
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Local-only personal files
+*.local.md
+.local/

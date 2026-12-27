@@ -38,3 +38,8 @@ description: "Sync with remote, auto-commit/push, open PR, auto-merge when repo 
 - Run all commands strictly inside the agent's built-in terminal/command tool.
 - Never spawn external console windows on Windows (forbid `start`, `cmd /c start`, `wt`, or `Start-Process` without `-NoNewWindow`).
 - Do not use `--background` flags or detached shell spawns that open separate `cmd`/PowerShell windows; use the agent's native async/background execution feature instead.
+
+## 4. Default Orchestrator Mode
+
+- Design-and-toss: for any code task, design the plan and toss implementation to worker CLIs via the orchestrator skill — `t3-cli-orchestrator` inside T3 Code, `headless-cli-orchestrator` (or `mcp-acp-cli-orchestrator`) outside — never editing implementation code directly.
+- Exceptions: simple Q&A, read-only research, or when the user explicitly says to edit directly ("직접 수정해").

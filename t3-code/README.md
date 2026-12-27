@@ -1,6 +1,6 @@
 # T3 Code 전역 설정 export / import
 
-T3 Code의 전역 설정 파일을 `t3-code\userdata\`로 단순 복사(export)하고, 다른 PC에서 그대로 덮어쓰기(import)하기 위한 폴더입니다. 심볼릭 링크(SymbolicLink)는 사용하지 않습니다.
+T3 Code의 전역 설정 파일을 `t3-code\userdata\`로 단순 복사(export)하고, 다른 PC에서 안전하게 복원(import)하기 위한 폴더입니다. 심볼릭 링크(SymbolicLink)는 사용하지 않습니다.
 
 ## 실제 T3 Code 저장 경로
 
@@ -40,21 +40,25 @@ T3 Code의 전역 설정 파일을 `t3-code\userdata\`로 단순 복사(export)�
 powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\t3-code\export.ps1"
 ```
 
-다른 PC에서 저장소 설정으로 덮어쓰기 (**T3 Code를 완전히 종료한 뒤** 실행):
+다른 PC에서 저장소 설정으로 복원 (**T3 Code를 완전히 종료한 뒤** 외부 PowerShell에서 실행):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\t3-code\import.ps1"
 ```
 
-- `export.ps1 -Source <userdata 경로>`, `import.ps1 -Target <userdata 경로>`로 경로를 바꿀 수 있습니다.
-- 기존 파일은 백업 없이 덮어씁니다(`Copy-Item -Force`).
+### 옵션 및 안전장치
+
+- `export.ps1 -Source <userdata 경로>`, `import.ps1 -Target <userdata 경로>`로 대상 경로를 바꿀 수 있습니다.
+- **실행 중 감지:** `import.ps1`은 T3 Code 프로세스가 실행 중이면 종료 코드 `2`로 중단합니다 (`-Force`로 무시 가능하나, T3 Code 종료 시 설정이 다시 덮어씌워질 수 있으므로 권장하지 않습니다).
+- **자동 백업:** `import.ps1`은 덮어쓰기 전 기존 파일을 `<Target>\import-backup-<yyyyMMdd-HHmmss>\`에 백업합니다 (`-NoBackup`으로 생략 가능).
+- **`binaryPath` 자동 보정:** `settings.json`의 `providerInstances.githubCopilot.config.binaryPath`가 현재 PC에 존재하지 않으면 로컬 `copilot.cmd` 경로로 자동 교체하고, Copilot CLI가 없으면 해당 속성을 제거해 자동 탐색되도록 합니다 (`-SkipPathFix`로 생략 가능).
 
 ## 다른 PC에서 주의할 점
 
-동기화 대상 파일에는 이 PC 전용 값이 일부 들어 있으므로, 다른 PC에서 import한 뒤 필요하면 다시 지정하세요.
+동기화 대상 파일에는 원본 PC 기준 값이 일부 들어 있으므로, 다른 PC에서 import한 뒤 필요하면 확인하세요.
 
-- `settings.json` → `providerInstances.githubCopilot.config.binaryPath`: 현재 PC의 Copilot CLI 절대 경로 (`C:\Users\qqeew\AppData\Roaming\npm\copilot.cmd`)
-- `settings.json` → `projectSettingsOverrides`: 이 PC의 프로젝트 ID 기준 항목
-- `client-settings.json` → `voiceMicrophones`: 이 PC의 마이크 장치 ID 목록
+- `settings.json` → `providerInstances.githubCopilot.config.binaryPath`: `import.ps1`이 현재 PC 환경에 맞게 자동 보정
+- `settings.json` → `projectSettingsOverrides`: 원본 PC의 프로젝트 ID 기준 항목
+- `client-settings.json` → `voiceMicrophones`: 원본 PC의 마이크 장치 ID 목록
 
 인증 정보(provider 로그인, Clerk 토큰, MCP 비밀)는 export에 포함되지 않으므로 다른 PC에서 각각 다시 로그인해야 합니다.

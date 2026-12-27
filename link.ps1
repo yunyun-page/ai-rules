@@ -1,10 +1,12 @@
 # Links global AI agent instruction paths to this repo's AGENTS.md and deploy-defaults.md.
-# Supports -InstalledOnly (only link CLIs whose config root exists) and -SkipConfigPatch (skip opencode.json/kilo.jsonc instructions patch).
+# Supports -InstalledOnly, -SkipConfigPatch, -ExtraRuleTargets, and -ExtraDeployTargets.
 
 [CmdletBinding()]
 param(
     [switch]$InstalledOnly,
-    [switch]$SkipConfigPatch
+    [switch]$SkipConfigPatch,
+    [string[]]$ExtraRuleTargets = @(),
+    [string[]]$ExtraDeployTargets = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -223,6 +225,17 @@ $script:SkippedCount = 0
 $script:ErrorCount = 0
 $script:LinkedPaths = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
 
+function Resolve-UserPath {
+    param([Parameter(Mandatory = $true)][string]$PathText)
+    $expanded = [System.Environment]::ExpandEnvironmentVariables($PathText.Trim())
+    if ($expanded -eq '~') {
+        $expanded = $env:USERPROFILE
+    } elseif ($expanded -match '^~[\\/]') {
+        $expanded = Join-Path $env:USERPROFILE $expanded.Substring(2)
+    }
+    return [System.IO.Path]::GetFullPath($expanded)
+}
+
 function Link-FileSet {
     param(
         [Parameter(Mandatory = $true)][string]$SourcePath,
@@ -230,12 +243,17 @@ function Link-FileSet {
     )
 
     foreach ($entry in $Targets) {
-        $target = $entry.Path
-        $root = $entry.Root
+        $target = Resolve-UserPath -PathText $entry.Path
+        $root = if ($entry.Root) { Resolve-UserPath -PathText $entry.Root } else { $null }
+        $alwaysLink = [bool]$entry.AlwaysLink
 
-        if ($InstalledOnly -and -not (Test-Path -LiteralPath $root)) {
+        if ($InstalledOnly -and -not $alwaysLink -and $root -and -not (Test-Path -LiteralPath $root)) {
             Write-Host "[SKIP] Not installed (missing $root): $target"
             $script:SkippedCount++
+            continue
+        }
+
+        if ($script:LinkedPaths.Contains($target)) {
             continue
         }
 
@@ -275,8 +293,33 @@ function Link-FileSet {
     }
 }
 
-Link-FileSet -SourcePath $SourceAgents -Targets $ruleTargets
-Link-FileSet -SourcePath $SourceDeploy -Targets $deployTargets
+function Expand-TargetList {
+    param([string[]]$Items)
+    $result = @()
+    foreach ($item in $Items) {
+        if ([string]::IsNullOrWhiteSpace($item)) { continue }
+        foreach ($part in ($item -split ',')) {
+            $trimmed = $part.Trim()
+            if (-not [string]::IsNullOrWhiteSpace($trimmed)) {
+                $result += $trimmed
+            }
+        }
+    }
+    return $result
+}
+
+$allRuleTargets = @($ruleTargets)
+foreach ($extra in (Expand-TargetList -Items $ExtraRuleTargets)) {
+    $allRuleTargets += @{ Path = $extra; Root = $null; AlwaysLink = $true }
+}
+
+$allDeployTargets = @($deployTargets)
+foreach ($extra in (Expand-TargetList -Items $ExtraDeployTargets)) {
+    $allDeployTargets += @{ Path = $extra; Root = $null; AlwaysLink = $true }
+}
+
+Link-FileSet -SourcePath $SourceAgents -Targets $allRuleTargets
+Link-FileSet -SourcePath $SourceDeploy -Targets $allDeployTargets
 
 if (-not $SkipConfigPatch) {
     foreach ($patch in $instructionConfigPatches) {

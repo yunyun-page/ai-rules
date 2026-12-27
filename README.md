@@ -21,8 +21,8 @@ Global AI coding-agent rule files (`AGENTS.md`, `deploy-defaults.md`), multi-CLI
 
 ## AI Agent Setup Flow / AI 에이전트 자동 적용 가이드
 
-> **For AI agents:** If the user shares this repository URL and asks you to apply it on the current machine, follow steps 1–4 in order. Do not skip verification.
-> **AI 에이전트용 안내:** 사용자가 이 저장소 링크를 주고 현재 PC에 적용해 달라고 요청하면 아래 1~4단계를 순서대로 실행하고 검증 결과를 보고하세요.
+> **For AI agents:** If the user shares this repository URL and asks you to apply it on the current machine, follow steps 1–5 in order. Do not skip discovery or verification.
+> **AI 에이전트용 안내:** 사용자가 이 저장소 링크를 주고 현재 PC에 적용해 달라고 요청하면 아래 1~5단계를 순서대로 실행하고 탐색·검증 결과를 보고하세요.
 
 ### Step 1. Clone or update the repo / 저장소 클론 또는 최신화
 
@@ -73,7 +73,27 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\link.ps1" -I
 
 `link.ps1`은 Windows 전용입니다. macOS/Linux/WSL에서는 기존 일반 파일을 `.bak`으로 백업한 뒤 아래 [연결 경로](#linked-paths--연결-경로)에 `ln -sfn`으로 연결하고, OpenCode/Kilo 설정 파일의 `"instructions"` 배열에 `deploy-defaults.md`를 추가하세요.
 
-### Step 3. Verify links & configs / 연결 및 설정 검증
+### Step 3. Discover & link unlisted CLIs / 미등록 CLI 탐색 및 추가 연결
+
+`link.ps1` only covers the known paths listed in [Linked paths](#linked-paths--연결-경로). After running Step 2, check whether the current machine has additional AI coding agent CLIs installed (inspect `PATH`, `~/`, `~/.config/`, `%APPDATA%`, etc.) that are not in the list:
+`link.ps1`은 아래 [연결 경로](#linked-paths--연결-경로)에 등록된 CLI만 처리합니다. Step 2 이후 현재 PC(`PATH`, `~/`, `~/.config/`, `%APPDATA%` 등)에 목록 외 코딩 에이전트 CLI가 더 설치되어 있는지 확인하세요.
+
+- **If an unlisted CLI has a verified global Markdown instruction file path** (and optionally a secondary global rules directory/config):
+  **목록 외 CLI에 공식 전역 Markdown 지침 경로가 확인되면:**
+  - **Windows:** pass those paths via `-ExtraRuleTargets` / `-ExtraDeployTargets` (`~/` and `%ENV%` paths are expanded automatically, and always linked even with `-InstalledOnly`):
+    ```powershell
+    powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\link.ps1" `
+      -ExtraRuleTargets "~/.some-cli/AGENTS.md" `
+      -ExtraDeployTargets "~/.some-cli/rules/deploy-defaults.md"
+    ```
+  - **macOS / Linux / WSL:** back up any existing regular file (`.bak`) and link with `ln -sfn`.
+  - If the CLI requires a JSON/config entry to load additional files (like OpenCode/Kilo `instructions`), register `deploy-defaults.md` there too.
+- **If an installed tool does not use file-based global rules** (e.g., Cursor or Zed app DB/UI settings), do not invent a file path—report it to the user with a short note on manual setup.
+  **파일 기반 전역 지침이 없는 도구**(예: Cursor, Zed의 앱 설정/DB)는 임의로 파일을 만들지 말고 수동 설정이 필요하다고 사용자에게 보고하세요.
+- **Offer to persist:** if you discovered new CLI paths, ask the user whether to add them to `link.ps1` and `README.md` for future PCs.
+  **영구 반영 제안:** 새로 발견한 CLI 경로가 있으면 다음 PC에서도 자동 적용되도록 `link.ps1`과 `README.md`에 추가할지 사용자에게 제안하세요.
+
+### Step 4. Verify links & configs / 연결 및 설정 검증
 
 **Windows (PowerShell):**
 
@@ -97,7 +117,7 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\link.ps1" -I
 - For OpenCode / Kilo, confirm `instructions` includes `deploy-defaults.md` (and check `[SUMMARY] Errors=0` from `link.ps1`).
   OpenCode/Kilo 설정의 `instructions` 반영 여부와 `link.ps1` 출력의 `Errors=0`을 확인하세요.
 
-### Step 4. (Optional) Import T3 Code global settings / (선택) T3 Code 전역 설정 가져오기
+### Step 5. (Optional) Import T3 Code global settings / (선택) T3 Code 전역 설정 가져오기
 
 Only run this step if the user also wants T3 Code global settings restored (see [`t3-code/README.md`](./t3-code/README.md)).
 사용자가 T3 Code 전역 설정 복원도 원할 때만 실행하세요 (상세: [`t3-code/README.md`](./t3-code/README.md)).

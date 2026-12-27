@@ -1,4 +1,11 @@
 # Links global AI agent instruction paths to this repo's AGENTS.md and deploy-defaults.md.
+# Supports -InstalledOnly (only link CLIs whose config root exists) and -SkipConfigPatch (skip opencode.json/kilo.jsonc instructions patch).
+
+[CmdletBinding()]
+param(
+    [switch]$InstalledOnly,
+    [switch]$SkipConfigPatch
+)
 
 $ErrorActionPreference = 'Stop'
 
@@ -13,34 +20,48 @@ foreach ($src in @($SourceAgents, $SourceDeploy)) {
 
 # Primary global instruction file targets (AGENTS.md)
 $ruleTargets = @(
-    "$env:USERPROFILE\.claude\CLAUDE.md"
-    "$env:USERPROFILE\.codex\AGENTS.md"
-    "$env:USERPROFILE\.config\opencode\AGENTS.md"
-    "$env:USERPROFILE\.copilot\copilot-instructions.md"
-    "$env:USERPROFILE\.gemini\GEMINI.md"
+    @{ Path = "$env:USERPROFILE\.claude\CLAUDE.md";                  Root = "$env:USERPROFILE\.claude" }
+    @{ Path = "$env:USERPROFILE\.codex\AGENTS.md";                   Root = "$env:USERPROFILE\.codex" }
+    @{ Path = "$env:USERPROFILE\.config\opencode\AGENTS.md";         Root = "$env:USERPROFILE\.config\opencode" }
+    @{ Path = "$env:USERPROFILE\.copilot\copilot-instructions.md";   Root = "$env:USERPROFILE\.copilot" }
+    @{ Path = "$env:USERPROFILE\.gemini\GEMINI.md";                  Root = "$env:USERPROFILE\.gemini" }
     # Additional agent CLIs installed/used on this PC
-    "$env:USERPROFILE\.codebuddy\CODEBUDDY.md"
-    "$env:USERPROFILE\.pi\agent\AGENTS.md"
-    "$env:USERPROFILE\.qwen\QWEN.md"
-    "$env:USERPROFILE\.config\kilo\AGENTS.md"
+    @{ Path = "$env:USERPROFILE\.codebuddy\CODEBUDDY.md";            Root = "$env:USERPROFILE\.codebuddy" }
+    @{ Path = "$env:USERPROFILE\.pi\agent\AGENTS.md";                Root = "$env:USERPROFILE\.pi" }
+    @{ Path = "$env:USERPROFILE\.qwen\QWEN.md";                      Root = "$env:USERPROFILE\.qwen" }
+    @{ Path = "$env:USERPROFILE\.config\kilo\AGENTS.md";             Root = "$env:USERPROFILE\.config\kilo" }
     # T3-enabled CLIs: Cline (also reads Kimi/Antigravity), Kiro, Kimi Code, Qoder, Mistral Vibe, Devin
-    "$env:USERPROFILE\.agents\AGENTS.md"
-    "$env:USERPROFILE\.kiro\steering\AGENTS.md"
-    "$env:USERPROFILE\.kimi-code\AGENTS.md"
-    "$env:USERPROFILE\.qoder\AGENTS.md"
-    "$env:USERPROFILE\.vibe\AGENTS.md"
-    "$env:APPDATA\devin\AGENTS.md"
+    @{ Path = "$env:USERPROFILE\.agents\AGENTS.md";                  Root = "$env:USERPROFILE\.agents" }
+    @{ Path = "$env:USERPROFILE\.kiro\steering\AGENTS.md";           Root = "$env:USERPROFILE\.kiro" }
+    @{ Path = "$env:USERPROFILE\.kimi-code\AGENTS.md";               Root = "$env:USERPROFILE\.kimi-code" }
+    @{ Path = "$env:USERPROFILE\.qoder\AGENTS.md";                   Root = "$env:USERPROFILE\.qoder" }
+    @{ Path = "$env:USERPROFILE\.vibe\AGENTS.md";                    Root = "$env:USERPROFILE\.vibe" }
+    @{ Path = "$env:APPDATA\devin\AGENTS.md";                        Root = "$env:APPDATA\devin" }
     # Antigravity global rules directory
-    "$env:USERPROFILE\.gemini\config\rules\AGENTS.md"
+    @{ Path = "$env:USERPROFILE\.gemini\config\rules\AGENTS.md";     Root = "$env:USERPROFILE\.gemini" }
 )
 
 # Secondary instruction file targets (deploy-defaults.md) for CLIs that load multiple global files
 $deployTargets = @(
-    "$env:USERPROFILE\.config\opencode\deploy-defaults.md"      # referenced by opencode.json instructions
-    "$env:USERPROFILE\.config\kilo\deploy-defaults.md"          # referenced by kilo.jsonc instructions
-    "$env:USERPROFILE\.codebuddy\rules\deploy-defaults.md"      # CodeBuddy user rules dir
-    "$env:USERPROFILE\.kiro\steering\deploy-defaults.md"        # Kiro steering dir
-    "$env:USERPROFILE\.gemini\config\rules\deploy-defaults.md"  # Antigravity global rules dir
+    @{ Path = "$env:USERPROFILE\.config\opencode\deploy-defaults.md";     Root = "$env:USERPROFILE\.config\opencode" } # referenced by opencode.json instructions
+    @{ Path = "$env:USERPROFILE\.config\kilo\deploy-defaults.md";         Root = "$env:USERPROFILE\.config\kilo" }     # referenced by kilo.jsonc instructions
+    @{ Path = "$env:USERPROFILE\.codebuddy\rules\deploy-defaults.md";     Root = "$env:USERPROFILE\.codebuddy" }       # CodeBuddy user rules dir
+    @{ Path = "$env:USERPROFILE\.kiro\steering\deploy-defaults.md";       Root = "$env:USERPROFILE\.kiro" }            # Kiro steering dir
+    @{ Path = "$env:USERPROFILE\.gemini\config\rules\deploy-defaults.md"; Root = "$env:USERPROFILE\.gemini" }          # Antigravity global rules dir
+)
+
+# CLI config files that must reference deploy-defaults.md in their "instructions" array
+$instructionConfigPatches = @(
+    @{
+        ConfigPath = "$env:USERPROFILE\.config\opencode\opencode.json"
+        Entry      = "~/.config/opencode/deploy-defaults.md"
+        DeployLink = "$env:USERPROFILE\.config\opencode\deploy-defaults.md"
+    }
+    @{
+        ConfigPath = "$env:USERPROFILE\.config\kilo\kilo.jsonc"
+        Entry      = "~/.config/kilo/deploy-defaults.md"
+        DeployLink = "$env:USERPROFILE\.config\kilo\deploy-defaults.md"
+    }
 )
 
 function Resolve-LnExe {
@@ -123,15 +144,101 @@ function Remove-LinkItem {
     }
 }
 
-$script:LinkFailed = $false
+function Test-JsoncValid {
+    param([Parameter(Mandatory = $true)][string]$Text)
+    try {
+        # Strip // and /* */ comments only outside quoted string literals
+        $stripped = [regex]::Replace(
+            $Text,
+            '("(?:\\.|[^"\\])*")|//[^\r\n]*|/\*[\s\S]*?\*/',
+            { param($m) if ($m.Groups[1].Success) { $m.Groups[1].Value } else { '' } }
+        )
+        # Strip trailing commas before } or ] for JSONC compatibility
+        $stripped = [regex]::Replace($stripped, ',(\s*[\}\]])', '$1')
+        $null = $stripped | ConvertFrom-Json
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+function Ensure-JsonInstructionEntry {
+    param(
+        [Parameter(Mandatory = $true)][string]$ConfigPath,
+        [Parameter(Mandatory = $true)][string]$Entry
+    )
+
+    if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) {
+        Write-Host "[SKIP] Config not found (skipping instructions patch): $ConfigPath"
+        return
+    }
+
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    $raw = [System.IO.File]::ReadAllText($ConfigPath, $utf8NoBom)
+
+    if ($raw -match ('"' + [regex]::Escape($Entry) + '"')) {
+        Write-Host "[OK] instructions already configured: $ConfigPath"
+        return
+    }
+
+    $newline = if ($raw -match "`r`n") { "`r`n" } else { "`n" }
+    $patched = $null
+
+    if ($raw -match '"instructions"\s*:\s*\[\s*\]') {
+        $patched = ([regex]'("instructions"\s*:\s*)\[\s*\]').Replace(
+            $raw,
+            ('${1}[' + $newline + '    "' + $Entry + '"' + $newline + '  ]'),
+            1
+        )
+    } elseif ($raw -match '"instructions"\s*:\s*\[') {
+        $patched = ([regex]'("instructions"\s*:\s*\[)').Replace(
+            $raw,
+            ('${1}' + $newline + '    "' + $Entry + '",'),
+            1
+        )
+    } elseif ($raw -match '^\s*\{\s*\}\s*$') {
+        $patched = '{' + $newline + '  "instructions": [' + $newline + '    "' + $Entry + '"' + $newline + '  ]' + $newline + '}'
+    } elseif ($raw -match '\{') {
+        $patched = ([regex]'\{').Replace(
+            $raw,
+            ('{' + $newline + '  "instructions": [' + $newline + '    "' + $Entry + '"' + $newline + '  ],'),
+            1
+        )
+    }
+
+    if (-not $patched -or -not (Test-JsoncValid -Text $patched)) {
+        Write-Host "[WARN] Could not safely patch instructions in $ConfigPath. Add `"$Entry`" to its `"instructions`" array manually."
+        return
+    }
+
+    $backup = "$ConfigPath.bak"
+    [System.IO.File]::Copy($ConfigPath, $backup, $true)
+    Write-Host "[BACKUP] $ConfigPath -> $backup"
+    [System.IO.File]::WriteAllText($ConfigPath, $patched, $utf8NoBom)
+    Write-Host "[PATCH] Added '$Entry' to $ConfigPath"
+}
+
+$script:LinkedCount = 0
+$script:SkippedCount = 0
+$script:ErrorCount = 0
+$script:LinkedPaths = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
 
 function Link-FileSet {
     param(
         [Parameter(Mandatory = $true)][string]$SourcePath,
-        [Parameter(Mandatory = $true)][string[]]$Targets
+        [Parameter(Mandatory = $true)][hashtable[]]$Targets
     )
 
-    foreach ($target in $Targets) {
+    foreach ($entry in $Targets) {
+        $target = $entry.Path
+        $root = $entry.Root
+
+        if ($InstalledOnly -and -not (Test-Path -LiteralPath $root)) {
+            Write-Host "[SKIP] Not installed (missing $root): $target"
+            $script:SkippedCount++
+            continue
+        }
+
         try {
             $parent = Split-Path -Path $target -Parent
             if (-not (Test-Path -LiteralPath $parent)) {
@@ -159,9 +266,11 @@ function Link-FileSet {
                 throw "Verification failed: LinkType is '$($linked.LinkType)'"
             }
             Write-Host "[LINKED] $target -> $SourcePath"
+            $script:LinkedCount++
+            $null = $script:LinkedPaths.Add($target)
         } catch {
             Write-Host "[ERROR] $target : $($_.Exception.Message)"
-            $script:LinkFailed = $true
+            $script:ErrorCount++
         }
     }
 }
@@ -169,5 +278,14 @@ function Link-FileSet {
 Link-FileSet -SourcePath $SourceAgents -Targets $ruleTargets
 Link-FileSet -SourcePath $SourceDeploy -Targets $deployTargets
 
-if ($script:LinkFailed) { exit 1 }
+if (-not $SkipConfigPatch) {
+    foreach ($patch in $instructionConfigPatches) {
+        if ($script:LinkedPaths.Contains($patch.DeployLink)) {
+            Ensure-JsonInstructionEntry -ConfigPath $patch.ConfigPath -Entry $patch.Entry
+        }
+    }
+}
+
+Write-Host "[SUMMARY] Linked=$($script:LinkedCount) Skipped=$($script:SkippedCount) Errors=$($script:ErrorCount)"
+if ($script:ErrorCount -gt 0) { exit 1 }
 exit 0

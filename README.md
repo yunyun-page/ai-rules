@@ -1,59 +1,148 @@
 # ai-rules
 
-Global AI coding-agent rule files, linked to each CLI's global instruction path via symbolic links.
+Global AI coding-agent rule files (`AGENTS.md`, `deploy-defaults.md`), multi-CLI symlink automation (`link.ps1`), and optional T3 Code global settings sync (`t3-code/`).
 
-여러 AI 코딩 에이전트 CLI가 공유하는 전역 지침 파일과, 이를 각 CLI의 전역 지침 경로에 심볼릭 링크로 연결하는 스크립트 저장소.
+여러 AI 코딩 에이전트 CLI가 공유하는 전역 지침 파일(`AGENTS.md`, `deploy-defaults.md`), 심볼릭 링크 자동 연결 스크립트(`link.ps1`), 그리고 T3 Code 전역 설정 동기화(`t3-code/`)를 관리하는 저장소입니다.
+
+---
 
 ## Files / 포함 파일
 
-- `AGENTS.md` — global agent rules (Git sync/branching/auto-commit, Korean & concise style, terminal execution)
-  전역 에이전트 규칙 (Git 동기화·브랜치·자동 커밋/푸시, 한국어·간결 응답 스타일, 터미널 실행 규칙)
-- `deploy-defaults.md` — default deployment, repository, and automation rules (Cloudflare, GitHub org, GitHub Actions)
-  기본 배포·저장소·자동화 규칙 (Cloudflare, GitHub 조직, GitHub Actions)
-- `link.ps1` — creates/updates symbolic links to both files (backs up existing regular files to `.bak`)
-  두 파일을 각 CLI 전역 지침 경로에 심볼릭 링크로 연결 (기존 일반 파일은 `.bak`으로 백업 후 교체)
+- [`AGENTS.md`](./AGENTS.md) — Global agent rules: Git sync, branching, PR creation & conditional auto-merge, Korean & concise response style, and terminal execution rules.
+  전역 에이전트 규칙: Git 동기화·브랜치·PR 생성 및 조건부 자동 병합, 한국어·간결 응답 스타일, 터미널 실행 규칙.
+- [`deploy-defaults.md`](./deploy-defaults.md) — Default deployment, repository, and automation rules: Cloudflare, `yunyun-page` GitHub organization, and GitHub Actions.
+  기본 배포·저장소·자동화 규칙: Cloudflare, `yunyun-page` GitHub 조직, GitHub Actions.
+- [`link.ps1`](./link.ps1) — Windows PowerShell script that symlinks both rule files to each CLI's global path (backs up existing regular files to `.bak`) and registers `deploy-defaults.md` in OpenCode/Kilo `instructions` configs.
+  두 규칙 파일을 각 CLI 전역 경로에 심볼릭 링크로 연결(`.bak` 백업 포함)하고, OpenCode/Kilo 설정 파일의 `instructions`에 `deploy-defaults.md`를 자동 등록하는 Windows 스크립트.
+- [`t3-code/`](./t3-code/README.md) — Export/import scripts (`export.ps1`, `import.ps1`) and non-secret global setting snapshots for T3 Code (plain file copy, no symlinks).
+  T3 Code 전역 설정 복사/복원 스크립트(`export.ps1`, `import.ps1`)와 시크릿 제외 설정 사본(심볼릭 링크 미사용).
 
-## Setup on a new PC / 새 PC에서 설정
+---
+
+## AI Agent Setup Flow / AI 에이전트 자동 적용 가이드
+
+> **For AI agents:** If the user shares this repository URL and asks you to apply it on the current machine, follow steps 1–4 in order. Do not skip verification.
+> **AI 에이전트용 안내:** 사용자가 이 저장소 링크를 주고 현재 PC에 적용해 달라고 요청하면 아래 1~4단계를 순서대로 실행하고 검증 결과를 보고하세요.
+
+### Step 1. Clone or update the repo / 저장소 클론 또는 최신화
+
+**Windows (PowerShell):**
 
 ```powershell
-git clone https://github.com/yunyun-page/ai-rules.git "$env:USERPROFILE\ai-rules"
-powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\link.ps1"
+$repo = "$env:USERPROFILE\ai-rules"
+if (Test-Path "$repo\.git") {
+    git -C $repo pull --ff-only
+} else {
+    git clone https://github.com/yunyun-page/ai-rules.git $repo
+}
 ```
 
-- `AGENTS.md` is linked to each CLI's primary global instruction file.
-  `AGENTS.md`는 각 CLI의 기본 전역 지침 파일 경로에 연결됨.
-- `deploy-defaults.md` is linked separately for CLIs that load additional global instruction files (OpenCode, Kilo, CodeBuddy, Kiro, Antigravity rules dir).
-  `deploy-defaults.md`는 전역 지침 파일을 여러 개 로드할 수 있는 CLI(OpenCode, Kilo, CodeBuddy, Kiro, Antigravity rules dir)에 별도로 연결됨.
-- Run `link.ps1` again after pulling updates; symlinks always point to this repo's files.
-  업데이트 후 `git pull` 하고 `link.ps1`을 다시 실행하면 링크가 최신 상태로 유지됨.
-- If native symlink creation is blocked by Windows permissions, `link.ps1` automatically falls back to Git for Windows `ln.exe` (`winsymlinks:nativestrict`), so Git for Windows must be installed.
-  Windows 권한 문제로 기본 심볼릭 링크 생성이 실패하면 Git for Windows의 `ln.exe`(`winsymlinks:nativestrict`)로 자동 우회하므로 Git for Windows가 설치되어 있어야 함.
+**macOS / Linux / WSL:**
+
+```bash
+REPO="$HOME/ai-rules"
+if [ -d "$REPO/.git" ]; then
+  git -C "$REPO" pull --ff-only
+else
+  git clone https://github.com/yunyun-page/ai-rules.git "$REPO"
+fi
+```
+
+### Step 2. Link global rule files / 전역 지침 심볼릭 링크 연결
+
+**Windows (PowerShell):**
+
+```powershell
+# Link all configured CLI paths (default) / 모든 CLI 경로에 연결 (기본값)
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\link.ps1"
+
+# Or link only CLIs whose config folder already exists / 이미 설치된 CLI 폴더만 연결하려면:
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\link.ps1" -InstalledOnly
+```
+
+- Existing regular files are backed up to `<file>.bak` before replacing; existing symlinks are safely replaced.
+  기존 일반 파일은 `<파일>.bak`으로 백업 후 교체되며, 기존 심볼릭 링크는 안전하게 교체됩니다.
+- Automatically adds `deploy-defaults.md` to `~/.config/opencode/opencode.json` and `~/.config/kilo/kilo.jsonc` `instructions` when those config files exist (pass `-SkipConfigPatch` to skip).
+  `opencode.json`과 `kilo.jsonc`가 존재하면 `instructions` 배열에 `deploy-defaults.md`를 자동 등록합니다 (`-SkipConfigPatch`로 생략 가능).
+- If Windows blocks native `New-Item -ItemType SymbolicLink`, `link.ps1` automatically falls back to Git for Windows `ln.exe` (`winsymlinks:nativestrict`). Ensure Git for Windows is installed.
+  Windows 권한 문제로 기본 심링크 생성이 실패하면 Git for Windows `ln.exe`(`winsymlinks:nativestrict`)로 자동 우회합니다. Git for Windows가 설치되어 있어야 합니다.
+
+**macOS / Linux / WSL:**
+
+`link.ps1` is Windows-only. On Unix-like environments, back up any existing regular files (`mv <dst> <dst>.bak`) and run `ln -sfn` from `$HOME/ai-rules/AGENTS.md` and `$HOME/ai-rules/deploy-defaults.md` to the matching paths listed in [Linked paths](#linked-paths--연결-경로) below (for Devin, use `$HOME/.config/devin/AGENTS.md` if applicable), then ensure `~/.config/opencode/opencode.json` and `~/.config/kilo/kilo.jsonc` include `~/.config/<cli>/deploy-defaults.md` in `"instructions"`.
+
+`link.ps1`은 Windows 전용입니다. macOS/Linux/WSL에서는 기존 일반 파일을 `.bak`으로 백업한 뒤 아래 [연결 경로](#linked-paths--연결-경로)에 `ln -sfn`으로 연결하고, OpenCode/Kilo 설정 파일의 `"instructions"` 배열에 `deploy-defaults.md`를 추가하세요.
+
+### Step 3. Verify links & configs / 연결 및 설정 검증
+
+**Windows (PowerShell):**
+
+```powershell
+@(
+  "$env:USERPROFILE\.claude\CLAUDE.md",
+  "$env:USERPROFILE\.codex\AGENTS.md",
+  "$env:USERPROFILE\.config\opencode\AGENTS.md",
+  "$env:USERPROFILE\.copilot\copilot-instructions.md",
+  "$env:USERPROFILE\.gemini\GEMINI.md",
+  "$env:USERPROFILE\.gemini\config\rules\AGENTS.md",
+  "$env:USERPROFILE\.gemini\config\rules\deploy-defaults.md",
+  "$env:USERPROFILE\.config\opencode\deploy-defaults.md",
+  "$env:USERPROFILE\.config\kilo\deploy-defaults.md"
+) | ForEach-Object { Get-Item -LiteralPath $_ -Force -ErrorAction SilentlyContinue } |
+  Select-Object FullName, LinkType, Target | Format-Table -AutoSize
+```
+
+- Confirm `LinkType` is `SymbolicLink` and `Target` points to `...\ai-rules\AGENTS.md` or `...\ai-rules\deploy-defaults.md`.
+  `LinkType`이 `SymbolicLink`이고 `Target`이 `ai-rules` 저장소 파일을 가리키는지 확인하세요.
+- For OpenCode / Kilo, confirm `instructions` includes `deploy-defaults.md` (and check `[SUMMARY] Errors=0` from `link.ps1`).
+  OpenCode/Kilo 설정의 `instructions` 반영 여부와 `link.ps1` 출력의 `Errors=0`을 확인하세요.
+
+### Step 4. (Optional) Import T3 Code global settings / (선택) T3 Code 전역 설정 가져오기
+
+Only run this step if the user also wants T3 Code global settings restored (see [`t3-code/README.md`](./t3-code/README.md)).
+사용자가 T3 Code 전역 설정 복원도 원할 때만 실행하세요 (상세: [`t3-code/README.md`](./t3-code/README.md)).
+
+- **IMPORTANT (Guard for AI agents running inside T3 Code):** Never run `t3-code/import.ps1` while T3 Code is running—closing T3 Code afterward will overwrite imported settings. `import.ps1` detects a running T3 Code process and exits with code `2`. If you are running inside T3 Code, do **not** pass `-Force`; instead, give the user the command below to run in an external PowerShell window after completely closing T3 Code.
+  **주의 (T3 Code 내부에서 실행 중인 AI):** T3 Code가 실행 중일 때 `import.ps1`을 돌리면 앱 종료 시 설정이 다시 덮어씌워집니다. `import.ps1`은 T3 Code 실행을 감지하면 종료 코드 `2`로 중단하므로, AI가 T3 Code 안에서 동작 중이라면 `-Force`를 쓰지 말고 사용자에게 T3 Code를 완전히 종료한 뒤 외부 PowerShell에서 아래 명령을 실행하도록 안내하세요.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\t3-code\import.ps1"
+```
+
+- Automatically backs up existing files to `%USERPROFILE%\.t3\userdata\import-backup-<timestamp>\` before overwriting.
+  덮어쓰기 전 기존 파일을 `import-backup-<timestamp>\` 폴더에 자동 백업합니다.
+- Automatically repairs `providerInstances.githubCopilot.config.binaryPath` in `settings.json` for the current PC (or clears it if Copilot CLI is not installed).
+  `settings.json`의 `githubCopilot.config.binaryPath`가 현재 PC에 없으면 로컬 `copilot.cmd` 경로로 자동 보정하거나 제거합니다.
+- Auth tokens/secrets are excluded from the repo; sign in again to providers and MCP servers on a new PC.
+  인증 토큰/시크릿은 제외되어 있으므로 새 PC에서는 provider 및 MCP 서버에 다시 로그인해야 합니다.
+
+---
 
 ## Linked paths / 연결 경로
 
-### `AGENTS.md`
+### `AGENTS.md` (16 targets)
 
-- `~/.claude/CLAUDE.md`
-- `~/.codex/AGENTS.md`
-- `~/.config/opencode/AGENTS.md`
-- `~/.copilot/copilot-instructions.md`
-- `~/.gemini/GEMINI.md`
-- `~/.gemini/config/rules/AGENTS.md`
-- `~/.codebuddy/CODEBUDDY.md`
-- `~/.pi/agent/AGENTS.md`
-- `~/.qwen/QWEN.md`
-- `~/.config/kilo/AGENTS.md`
-- `~/.agents/AGENTS.md`
-- `~/.kiro/steering/AGENTS.md`
-- `~/.kimi-code/AGENTS.md`
-- `~/.qoder/AGENTS.md`
-- `~/.vibe/AGENTS.md`
-- `%APPDATA%\devin\AGENTS.md`
+- `~/.claude/CLAUDE.md` (Claude Code)
+- `~/.codex/AGENTS.md` (Codex CLI)
+- `~/.config/opencode/AGENTS.md` (OpenCode)
+- `~/.copilot/copilot-instructions.md` (GitHub Copilot CLI)
+- `~/.gemini/GEMINI.md` (Gemini CLI)
+- `~/.gemini/config/rules/AGENTS.md` (Antigravity global rules)
+- `~/.codebuddy/CODEBUDDY.md` (CodeBuddy Code)
+- `~/.pi/agent/AGENTS.md` (Pi)
+- `~/.qwen/QWEN.md` (Qwen Code)
+- `~/.config/kilo/AGENTS.md` (Kilo CLI)
+- `~/.agents/AGENTS.md` (Cline / shared agents)
+- `~/.kiro/steering/AGENTS.md` (Kiro)
+- `~/.kimi-code/AGENTS.md` (Kimi Code)
+- `~/.qoder/AGENTS.md` (Qoder CLI)
+- `~/.vibe/AGENTS.md` (Mistral Vibe)
+- `%APPDATA%\devin\AGENTS.md` (Devin — Windows)
 
-### `deploy-defaults.md`
+### `deploy-defaults.md` (5 targets)
 
-- `~/.config/opencode/deploy-defaults.md` (`opencode.json` `instructions`)
-- `~/.config/kilo/deploy-defaults.md` (`kilo.jsonc` `instructions`)
+- `~/.config/opencode/deploy-defaults.md` (auto-registered in `opencode.json` `instructions`)
+- `~/.config/kilo/deploy-defaults.md` (auto-registered in `kilo.jsonc` `instructions`)
 - `~/.codebuddy/rules/deploy-defaults.md`
 - `~/.kiro/steering/deploy-defaults.md`
 - `~/.gemini/config/rules/deploy-defaults.md`

@@ -41,5 +41,5 @@ description: "Sync with remote, auto-commit/push, open PR, auto-merge when repo 
 
 ## 4. Default Orchestrator Mode
 
-- Design-and-toss: for any code task, design the plan and toss implementation to worker CLIs via the `cli-orchestrator` skill (auto-selects T3 Code, MCP/ACP, or headless local CLI transport) — never editing implementation code directly.
-- Exceptions: simple Q&A, read-only research, or when the user explicitly says to edit directly ("직접 수정해").
+- **No Host Self-Delegation (Global)**: Never spawn host-native subagents (`invoke_subagent`, `Agent`, `spawn_agent`) for any task.
+- **Design-and-Toss**: For any implementation or delegated/parallel work (coding, audits, reviews, bulk research), design the plan and toss execution to external worker CLIs via `cli-orchestrator` — never editing implementation code directly unless the user explicitly says `"직접 수정해"`.

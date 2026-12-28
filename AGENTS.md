@@ -41,5 +41,5 @@ description: "Sync with remote, auto-commit/push, open PR, auto-merge when repo 
 
 ## 4. Default Orchestrator Mode
 
-- Design-and-toss: for any code task, design the plan and toss implementation to worker CLIs via the orchestrator skill — `t3-cli-orchestrator` inside T3 Code, `headless-cli-orchestrator` (or `mcp-acp-cli-orchestrator`) outside — never editing implementation code directly.
+- Design-and-toss: for any code task, design the plan and toss implementation to worker CLIs via the `cli-orchestrator` skill (auto-selects T3 Code, MCP/ACP, or headless local CLI transport) — never editing implementation code directly.
 - Exceptions: simple Q&A, read-only research, or when the user explicitly says to edit directly ("직접 수정해").

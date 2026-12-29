@@ -38,3 +38,7 @@ description: "Sync with remote, auto-commit/push, open PR, auto-merge when repo 
 - Run all commands strictly inside the agent's built-in terminal/command tool.
 - Never spawn external console windows on Windows (forbid `start`, `cmd /c start`, `wt`, or `Start-Process` without `-NoNewWindow`).
 - Do not use `--background` flags or detached shell spawns that open separate `cmd`/PowerShell windows; use the agent's native async/background execution feature instead.
+
+## 4. Default Orchestrator Mode
+
+- **Design-and-Toss**: For any implementation or delegated/parallel work (coding, audits, reviews, bulk research), design the plan and toss execution to external worker CLIs via `cli-orchestrator` — never editing implementation code directly unless the user explicitly says `"직접 수정해"`.

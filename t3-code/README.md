@@ -37,13 +37,13 @@ T3 Code의 전역 설정 파일을 `t3-code\userdata\`로 단순 복사(export)�
 현재 PC 설정을 저장소로 내보내기 (T3 Code 실행 중에도 가능):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\t3-code\export.ps1"
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Projects\ai-rules\t3-code\export.ps1"
 ```
 
 다른 PC에서 저장소 설정으로 복원 (**T3 Code를 완전히 종료한 뒤** 외부 PowerShell에서 실행):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\t3-code\import.ps1"
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Projects\ai-rules\t3-code\import.ps1"
 ```
 
 ### 옵션 및 안전장치

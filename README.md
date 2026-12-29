@@ -12,8 +12,8 @@ Global AI coding-agent rule files (`AGENTS.md`, `deploy-defaults.md`), multi-CLI
   전역 에이전트 규칙: Git 동기화·브랜치·PR 생성 및 조건부 자동 병합, 한국어·간결 응답 스타일, 터미널 실행 규칙.
 - [`deploy-defaults.md`](./deploy-defaults.md) — Default deployment, repository, and automation rules: Cloudflare, `yunyun-page` GitHub organization, and GitHub Actions.
   기본 배포·저장소·자동화 규칙: Cloudflare, `yunyun-page` GitHub 조직, GitHub Actions.
-- [`link.ps1`](./link.ps1) — Windows PowerShell script that symlinks both rule files to each CLI's global path (backs up existing regular files to `.bak`) and registers `deploy-defaults.md` in OpenCode/Kilo `instructions` configs.
-  두 규칙 파일을 각 CLI 전역 경로에 심볼릭 링크로 연결(`.bak` 백업 포함)하고, OpenCode/Kilo 설정 파일의 `instructions`에 `deploy-defaults.md`를 자동 등록하는 Windows 스크립트.
+- [`link.ps1`](./link.ps1) — Windows PowerShell script that symlinks both rule files to each CLI's global path (replaces existing regular files with the symbolic link) and registers `deploy-defaults.md` in OpenCode/Kilo `instructions` configs.
+  두 규칙 파일을 각 CLI 전역 경로에 심볼릭 링크로 연결(기존 일반 파일은 링크로 교체)하고, OpenCode/Kilo 설정 파일의 `instructions`에 `deploy-defaults.md`를 자동 등록하는 Windows 스크립트.
 - [`t3-code/`](./t3-code/README.md) — Export/import scripts (`export.ps1`, `import.ps1`) and non-secret global setting snapshots for T3 Code (plain file copy, no symlinks).
   T3 Code 전역 설정 복사/복원 스크립트(`export.ps1`, `import.ps1`)와 시크릿 제외 설정 사본(심볼릭 링크 미사용).
 
@@ -60,8 +60,8 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\link.ps1"
 powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\link.ps1" -InstalledOnly
 ```
 
-- Existing regular files are backed up to `<file>.bak` before replacing; existing symlinks are safely replaced.
-  기존 일반 파일은 `<파일>.bak`으로 백업 후 교체되며, 기존 심볼릭 링크는 안전하게 교체됩니다.
+- Existing regular files are replaced (without backup); existing symlinks are safely replaced.
+  기존 일반 파일은 심볼릭 링크로 교체되며, 기존 심볼릭 링크는 안전하게 교체됩니다.
 - Automatically adds `deploy-defaults.md` to `~/.config/opencode/opencode.json` and `~/.config/kilo/kilo.jsonc` `instructions` when those config files exist (pass `-SkipConfigPatch` to skip).
   `opencode.json`과 `kilo.jsonc`가 존재하면 `instructions` 배열에 `deploy-defaults.md`를 자동 등록합니다 (`-SkipConfigPatch`로 생략 가능).
 - If Windows blocks native `New-Item -ItemType SymbolicLink`, `link.ps1` automatically falls back to Git for Windows `ln.exe` (`winsymlinks:nativestrict`). Ensure Git for Windows is installed.
@@ -69,9 +69,9 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\link.ps1" -I
 
 **macOS / Linux / WSL:**
 
-`link.ps1` is Windows-only. On Unix-like environments, back up any existing regular files (`mv <dst> <dst>.bak`) and run `ln -sfn` from `$HOME/ai-rules/AGENTS.md` and `$HOME/ai-rules/deploy-defaults.md` to the matching paths listed in [Linked paths](#linked-paths--연결-경로) below (for Devin, use `$HOME/.config/devin/AGENTS.md` if applicable), then ensure `~/.config/opencode/opencode.json` and `~/.config/kilo/kilo.jsonc` include `~/.config/<cli>/deploy-defaults.md` in `"instructions"`.
+`link.ps1` is Windows-only. On Unix-like environments, replace any existing regular file and run `ln -sfn` from `$HOME/ai-rules/AGENTS.md` and `$HOME/ai-rules/deploy-defaults.md` to the matching paths listed in [Linked paths](#linked-paths--연결-경로) below (for Devin, use `$HOME/.config/devin/AGENTS.md` if applicable), then ensure `~/.config/opencode/opencode.json` and `~/.config/kilo/kilo.jsonc` include `~/.config/<cli>/deploy-defaults.md` in `"instructions"`.
 
-`link.ps1`은 Windows 전용입니다. macOS/Linux/WSL에서는 기존 일반 파일을 `.bak`으로 백업한 뒤 아래 [연결 경로](#linked-paths--연결-경로)에 `ln -sfn`으로 연결하고, OpenCode/Kilo 설정 파일의 `"instructions"` 배열에 `deploy-defaults.md`를 추가하세요.
+`link.ps1`은 Windows 전용입니다. macOS/Linux/WSL에서는 기존 일반 파일을 링크로 교체한 뒤 아래 [연결 경로](#linked-paths--연결-경로)에 `ln -sfn`으로 연결하고, OpenCode/Kilo 설정 파일의 `"instructions"` 배열에 `deploy-defaults.md`를 추가하세요.
 
 ### Step 3. Discover & link unlisted CLIs / 미등록 CLI 탐색 및 추가 연결
 
@@ -86,7 +86,7 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\link.ps1" -I
       -ExtraRuleTargets "~/.some-cli/AGENTS.md" `
       -ExtraDeployTargets "~/.some-cli/rules/deploy-defaults.md"
     ```
-  - **macOS / Linux / WSL:** back up any existing regular file (`.bak`) and link with `ln -sfn`.
+  - **macOS / Linux / WSL:** replace any existing regular file and link with `ln -sfn`.
   - If the CLI requires a JSON/config entry to load additional files (like OpenCode/Kilo `instructions`), register `deploy-defaults.md` there too.
 - **If an installed tool does not use file-based global rules** (e.g., Cursor or Zed app DB/UI settings), do not invent a file path—report it to the user with a short note on manual setup.
   **파일 기반 전역 지침이 없는 도구**(예: Cursor, Zed의 앱 설정/DB)는 임의로 파일을 만들지 말고 수동 설정이 필요하다고 사용자에게 보고하세요.

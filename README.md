@@ -29,7 +29,7 @@ Global AI coding-agent rule files (`AGENTS.md`, `deploy-defaults.md`), multi-CLI
 **Windows (PowerShell):**
 
 ```powershell
-$repo = "$env:USERPROFILE\ai-rules"
+$repo = "$env:USERPROFILE\Projects\ai-rules"
 if (Test-Path "$repo\.git") {
     git -C $repo pull --ff-only
 } else {
@@ -40,7 +40,7 @@ if (Test-Path "$repo\.git") {
 **macOS / Linux / WSL:**
 
 ```bash
-REPO="$HOME/ai-rules"
+REPO="$HOME/Projects/ai-rules"
 if [ -d "$REPO/.git" ]; then
   git -C "$REPO" pull --ff-only
 else
@@ -54,10 +54,10 @@ fi
 
 ```powershell
 # Link all configured CLI paths (default) / 모든 CLI 경로에 연결 (기본값)
-powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\link.ps1"
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Projects\ai-rules\link.ps1"
 
 # Or link only CLIs whose config folder already exists / 이미 설치된 CLI 폴더만 연결하려면:
-powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\link.ps1" -InstalledOnly
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Projects\ai-rules\link.ps1" -InstalledOnly
 ```
 
 - Existing regular files are replaced (without backup); existing symlinks are safely replaced.
@@ -69,7 +69,7 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\link.ps1" -I
 
 **macOS / Linux / WSL:**
 
-`link.ps1` is Windows-only. On Unix-like environments, replace any existing regular file and run `ln -sfn` from `$HOME/ai-rules/AGENTS.md` and `$HOME/ai-rules/deploy-defaults.md` to the matching paths listed in [Linked paths](#linked-paths--연결-경로) below (for Devin, use `$HOME/.config/devin/AGENTS.md` if applicable), then ensure `~/.config/opencode/opencode.json` and `~/.config/kilo/kilo.jsonc` include `~/.config/<cli>/deploy-defaults.md` in `"instructions"`.
+`link.ps1` is Windows-only. On Unix-like environments, replace any existing regular file and run `ln -sfn` from `$HOME/Projects/ai-rules/AGENTS.md` and `$HOME/Projects/ai-rules/deploy-defaults.md` to the matching paths listed in [Linked paths](#linked-paths--연결-경로) below (for Devin, use `$HOME/.config/devin/AGENTS.md` if applicable), then ensure `~/.config/opencode/opencode.json` and `~/.config/kilo/kilo.jsonc` include `~/.config/<cli>/deploy-defaults.md` in `"instructions"`.
 
 `link.ps1`은 Windows 전용입니다. macOS/Linux/WSL에서는 기존 일반 파일을 링크로 교체한 뒤 아래 [연결 경로](#linked-paths--연결-경로)에 `ln -sfn`으로 연결하고, OpenCode/Kilo 설정 파일의 `"instructions"` 배열에 `deploy-defaults.md`를 추가하세요.
 
@@ -82,7 +82,7 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\link.ps1" -I
   **목록 외 CLI에 공식 전역 Markdown 지침 경로가 확인되면:**
   - **Windows:** pass those paths via `-ExtraRuleTargets` / `-ExtraDeployTargets` (`~/` and `%ENV%` paths are expanded automatically, and always linked even with `-InstalledOnly`):
     ```powershell
-    powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\link.ps1" `
+    powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Projects\ai-rules\link.ps1" `
       -ExtraRuleTargets "~/.some-cli/AGENTS.md" `
       -ExtraDeployTargets "~/.some-cli/rules/deploy-defaults.md"
     ```
@@ -126,7 +126,7 @@ Only run this step if the user also wants T3 Code global settings restored (see 
   **주의 (T3 Code 내부에서 실행 중인 AI):** T3 Code가 실행 중일 때 `import.ps1`을 돌리면 앱 종료 시 설정이 다시 덮어씌워집니다. `import.ps1`은 T3 Code 실행을 감지하면 종료 코드 `2`로 중단하므로, AI가 T3 Code 안에서 동작 중이라면 `-Force`를 쓰지 말고 사용자에게 T3 Code를 완전히 종료한 뒤 외부 PowerShell에서 아래 명령을 실행하도록 안내하세요.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\ai-rules\t3-code\import.ps1"
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Projects\ai-rules\t3-code\import.ps1"
 ```
 
 - Automatically backs up existing files to `%USERPROFILE%\.t3\userdata\import-backup-<timestamp>\` before overwriting.

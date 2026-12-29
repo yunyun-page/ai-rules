@@ -270,10 +270,8 @@ function Link-FileSet {
                 } elseif ($existing.PSIsContainer) {
                     throw "Target is a directory; refusing to replace: $target"
                 } else {
-                    $backup = "$target.bak"
-                    [System.IO.File]::Copy($target, $backup, $true)
+                    # Replace the existing regular file with a symbolic link to the central rule file.
                     [System.IO.File]::Delete($target)
-                    Write-Host "[BACKUP] $target -> $backup"
                 }
             }
 

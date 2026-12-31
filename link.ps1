@@ -1,10 +1,16 @@
-# Links global AI agent instruction paths to this repo's AGENTS.md and deploy-defaults.md.
-# Supports -InstalledOnly, -SkipConfigPatch, -ExtraRuleTargets, and -ExtraDeployTargets.
+# Syncs global AI agent instruction paths to this repo's AGENTS.md and deploy-defaults.md.
+# Defaults to -Mode Copy (plain regular files + Git hook auto-sync) so Windows CLIs that ignore
+# or reject symlinks still load updated rules. Pass -Mode Symlink for legacy symlink behavior.
+# Supports -Mode, -InstalledOnly, -SkipConfigPatch, -SkipHookInstall, -Quiet, -ExtraRuleTargets, and -ExtraDeployTargets.
 
 [CmdletBinding()]
 param(
+    [ValidateSet('Copy', 'Symlink')]
+    [string]$Mode = 'Copy',
     [switch]$InstalledOnly,
     [switch]$SkipConfigPatch,
+    [switch]$SkipHookInstall,
+    [switch]$Quiet,
     [string[]]$ExtraRuleTargets = @(),
     [string[]]$ExtraDeployTargets = @()
 )
@@ -41,6 +47,8 @@ $ruleTargets = @(
     @{ Path = "$env:APPDATA\devin\AGENTS.md";                        Root = "$env:APPDATA\devin" }
     # Antigravity global rules directory
     @{ Path = "$env:USERPROFILE\.gemini\config\rules\AGENTS.md";     Root = "$env:USERPROFILE\.gemini" }
+    # Cline global rules directory (Windows Documents\Cline\Rules)
+    @{ Path = "$env:USERPROFILE\Documents\Cline\Rules\AGENTS.md";    Root = "$env:USERPROFILE\Documents\Cline" }
 )
 
 # Secondary instruction file targets (deploy-defaults.md) for CLIs that load multiple global files
@@ -50,6 +58,7 @@ $deployTargets = @(
     @{ Path = "$env:USERPROFILE\.codebuddy\rules\deploy-defaults.md";     Root = "$env:USERPROFILE\.codebuddy" }       # CodeBuddy user rules dir
     @{ Path = "$env:USERPROFILE\.kiro\steering\deploy-defaults.md";       Root = "$env:USERPROFILE\.kiro" }            # Kiro steering dir
     @{ Path = "$env:USERPROFILE\.gemini\config\rules\deploy-defaults.md"; Root = "$env:USERPROFILE\.gemini" }          # Antigravity global rules dir
+    @{ Path = "$env:USERPROFILE\Documents\Cline\Rules\deploy-defaults.md"; Root = "$env:USERPROFILE\Documents\Cline" } # Cline global rules dir
 )
 
 # CLI config files that must reference deploy-defaults.md in their "instructions" array
@@ -171,7 +180,9 @@ function Ensure-JsonInstructionEntry {
     )
 
     if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) {
-        Write-Host "[SKIP] Config not found (skipping instructions patch): $ConfigPath"
+        if (-not $Quiet) {
+            Write-Host "[SKIP] Config not found (skipping instructions patch): $ConfigPath"
+        }
         return
     }
 
@@ -179,7 +190,9 @@ function Ensure-JsonInstructionEntry {
     $raw = [System.IO.File]::ReadAllText($ConfigPath, $utf8NoBom)
 
     if ($raw -match ('"' + [regex]::Escape($Entry) + '"')) {
-        Write-Host "[OK] instructions already configured: $ConfigPath"
+        if (-not $Quiet) {
+            Write-Host "[OK] instructions already configured: $ConfigPath"
+        }
         return
     }
 
@@ -215,15 +228,56 @@ function Ensure-JsonInstructionEntry {
 
     $backup = "$ConfigPath.bak"
     [System.IO.File]::Copy($ConfigPath, $backup, $true)
-    Write-Host "[BACKUP] $ConfigPath -> $backup"
+    if (-not $Quiet) {
+        Write-Host "[BACKUP] $ConfigPath -> $backup"
+    }
     [System.IO.File]::WriteAllText($ConfigPath, $patched, $utf8NoBom)
-    Write-Host "[PATCH] Added '$Entry' to $ConfigPath"
+    if (-not $Quiet) {
+        Write-Host "[PATCH] Added '$Entry' to $ConfigPath"
+    }
 }
 
-$script:LinkedCount = 0
+function Ensure-GitHooksPath {
+    $gitDir = Join-Path $PSScriptRoot '.git'
+    $hooksDir = Join-Path $PSScriptRoot '.githooks'
+    if (-not (Test-Path -LiteralPath $gitDir) -or -not (Test-Path -LiteralPath $hooksDir -PathType Container)) {
+        if (-not $Quiet) {
+            Write-Host "[SKIP] Git repo or .githooks directory not found; skipping core.hooksPath setup."
+        }
+        return
+    }
+
+    $git = Get-Command 'git' -ErrorAction SilentlyContinue
+    if (-not $git) {
+        Write-Host "[WARN] git not found; skipping core.hooksPath setup."
+        return
+    }
+
+    $current = (& $git.Source -C $PSScriptRoot config --local --get core.hooksPath 2>$null)
+    $currentTrimmed = if ($current) { ($current -join "`n").Trim() } else { '' }
+    if ($currentTrimmed -eq '.githooks') {
+        if (-not $Quiet) {
+            Write-Host "[OK] git core.hooksPath already configured: .githooks"
+        }
+        return
+    }
+
+    & $git.Source -C $PSScriptRoot config --local core.hooksPath .githooks
+    if ($LASTEXITCODE -eq 0) {
+        if (-not $Quiet) {
+            Write-Host "[HOOKS] Configured git core.hooksPath = .githooks"
+        }
+    } else {
+        Write-Host "[ERROR] Failed to configure git core.hooksPath = .githooks"
+        $script:ErrorCount++
+    }
+}
+
+$script:UpdatedCount = 0
+$script:UnchangedCount = 0
 $script:SkippedCount = 0
 $script:ErrorCount = 0
-$script:LinkedPaths = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+$script:SyncedPaths = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
 
 function Resolve-UserPath {
     param([Parameter(Mandatory = $true)][string]$PathText)
@@ -236,11 +290,13 @@ function Resolve-UserPath {
     return [System.IO.Path]::GetFullPath($expanded)
 }
 
-function Link-FileSet {
+function Sync-FileSet {
     param(
         [Parameter(Mandatory = $true)][string]$SourcePath,
         [Parameter(Mandatory = $true)][hashtable[]]$Targets
     )
+
+    $sourceHash = (Get-FileHash -LiteralPath $SourcePath -Algorithm SHA256).Hash
 
     foreach ($entry in $Targets) {
         $target = Resolve-UserPath -PathText $entry.Path
@@ -248,12 +304,14 @@ function Link-FileSet {
         $alwaysLink = [bool]$entry.AlwaysLink
 
         if ($InstalledOnly -and -not $alwaysLink -and $root -and -not (Test-Path -LiteralPath $root)) {
-            Write-Host "[SKIP] Not installed (missing $root): $target"
+            if (-not $Quiet) {
+                Write-Host "[SKIP] Not installed (missing $root): $target"
+            }
             $script:SkippedCount++
             continue
         }
 
-        if ($script:LinkedPaths.Contains($target)) {
+        if ($script:SyncedPaths.Contains($target)) {
             continue
         }
 
@@ -264,26 +322,66 @@ function Link-FileSet {
             }
 
             $existing = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
-            if ($existing) {
-                if ($existing.LinkType) {
-                    Remove-LinkItem -Path $target
-                } elseif ($existing.PSIsContainer) {
-                    throw "Target is a directory; refusing to replace: $target"
-                } else {
-                    # Replace the existing regular file with a symbolic link to the central rule file.
-                    [System.IO.File]::Delete($target)
+            if ($Mode -eq 'Copy') {
+                if ($existing) {
+                    if ($existing.PSIsContainer -and -not $existing.LinkType) {
+                        throw "Target is a directory; refusing to replace: $target"
+                    }
+                    if ($existing.LinkType) {
+                        # Must delete symlink before copying so File::Copy never follows it onto $SourcePath.
+                        Remove-LinkItem -Path $target
+                    } else {
+                        $existingHash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
+                        if ($existingHash -eq $sourceHash) {
+                            if (-not $Quiet) {
+                                Write-Host "[OK] Up to date: $target"
+                            }
+                            $script:UnchangedCount++
+                            $null = $script:SyncedPaths.Add($target)
+                            continue
+                        }
+                    }
                 }
-            }
 
-            New-NativeSymlink -LinkPath $target -TargetPath $SourcePath
+                [System.IO.File]::Copy($SourcePath, $target, $true)
 
-            $linked = Get-Item -LiteralPath $target -Force
-            if ($linked.LinkType -ne 'SymbolicLink') {
-                throw "Verification failed: LinkType is '$($linked.LinkType)'"
+                $copied = Get-Item -LiteralPath $target -Force
+                if ($copied.LinkType) {
+                    throw "Verification failed: unexpected LinkType '$($copied.LinkType)'"
+                }
+                $copiedHash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
+                if ($copiedHash -ne $sourceHash) {
+                    throw "Verification failed: SHA256 mismatch after copy"
+                }
+                if (-not $Quiet) {
+                    Write-Host "[COPIED] $target <- $SourcePath"
+                }
+                $script:UpdatedCount++
+                $null = $script:SyncedPaths.Add($target)
+            } else {
+                if ($existing) {
+                    if ($existing.LinkType) {
+                        Remove-LinkItem -Path $target
+                    } elseif ($existing.PSIsContainer) {
+                        throw "Target is a directory; refusing to replace: $target"
+                    } else {
+                        # Replace the existing regular file with a symbolic link to the central rule file.
+                        [System.IO.File]::Delete($target)
+                    }
+                }
+
+                New-NativeSymlink -LinkPath $target -TargetPath $SourcePath
+
+                $linked = Get-Item -LiteralPath $target -Force
+                if ($linked.LinkType -ne 'SymbolicLink') {
+                    throw "Verification failed: LinkType is '$($linked.LinkType)'"
+                }
+                if (-not $Quiet) {
+                    Write-Host "[LINKED] $target -> $SourcePath"
+                }
+                $script:UpdatedCount++
+                $null = $script:SyncedPaths.Add($target)
             }
-            Write-Host "[LINKED] $target -> $SourcePath"
-            $script:LinkedCount++
-            $null = $script:LinkedPaths.Add($target)
         } catch {
             Write-Host "[ERROR] $target : $($_.Exception.Message)"
             $script:ErrorCount++
@@ -316,17 +414,27 @@ foreach ($extra in (Expand-TargetList -Items $ExtraDeployTargets)) {
     $allDeployTargets += @{ Path = $extra; Root = $null; AlwaysLink = $true }
 }
 
-Link-FileSet -SourcePath $SourceAgents -Targets $allRuleTargets
-Link-FileSet -SourcePath $SourceDeploy -Targets $allDeployTargets
+Sync-FileSet -SourcePath $SourceAgents -Targets $allRuleTargets
+Sync-FileSet -SourcePath $SourceDeploy -Targets $allDeployTargets
 
 if (-not $SkipConfigPatch) {
     foreach ($patch in $instructionConfigPatches) {
-        if ($script:LinkedPaths.Contains($patch.DeployLink)) {
+        if ($script:SyncedPaths.Contains($patch.DeployLink)) {
             Ensure-JsonInstructionEntry -ConfigPath $patch.ConfigPath -Entry $patch.Entry
         }
     }
 }
 
-Write-Host "[SUMMARY] Linked=$($script:LinkedCount) Skipped=$($script:SkippedCount) Errors=$($script:ErrorCount)"
+if (-not $SkipHookInstall) {
+    Ensure-GitHooksPath
+}
+
+if ($Quiet) {
+    if ($script:UpdatedCount -gt 0 -or $script:ErrorCount -gt 0) {
+        Write-Host "[ai-rules] Synced ($Mode): Updated=$($script:UpdatedCount) Unchanged=$($script:UnchangedCount) Skipped=$($script:SkippedCount) Errors=$($script:ErrorCount)"
+    }
+} else {
+    Write-Host "[SUMMARY] Mode=$Mode Updated=$($script:UpdatedCount) Unchanged=$($script:UnchangedCount) Skipped=$($script:SkippedCount) Errors=$($script:ErrorCount)"
+}
 if ($script:ErrorCount -gt 0) { exit 1 }
 exit 0
